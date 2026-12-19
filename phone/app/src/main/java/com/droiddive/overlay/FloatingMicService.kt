@@ -18,6 +18,9 @@ import com.droiddive.accessibility.DroidDiveAccessibilityService
 import com.droiddive.stt.WhisperStt
 import com.droiddive.tts.LocalTts
 import com.droiddive.network.NimRelayClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class FloatingMicService : Service() {
 
@@ -109,10 +112,8 @@ class FloatingMicService : Service() {
 
     private fun handleCommand(text: String) {
         tts.speak("Sure.")
-        // Gather accessibility tree snapshot.
         val uiTree = DroidDiveAccessibilityService.lastTreeSnapshot ?: "no tree available"
-        // Send to relay (NIM) on a background thread.
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        CoroutineScope(Dispatchers.IO).launch {
             try {
                 val result = relay.act(text, uiTree)
                 if (result.confirmRequired) {
@@ -122,15 +123,20 @@ class FloatingMicService : Service() {
                     tts.speak(result.speak)
                 }
                 // Execute action via accessibility service.
-                DroidDiveAccessibilityService.performAction(
-                    DroidDiveAccessibilityService.ActionResult(
-                        action = result.action,
-                        target = result.target,
-                        value = result.value,
-                        confirmRequired = result.confirmRequired,
-                        speak = result.speak
+                val svc = DroidDiveAccessibilityService.instance
+                if (svc != null) {
+                    svc.performAction(
+                        DroidDiveAccessibilityService.ActionResult(
+                            action = result.action,
+                            target = result.target,
+                            value = result.value,
+                            confirmRequired = result.confirmRequired,
+                            speak = result.speak
+                        )
                     )
-                )
+                } else {
+                    tts.speak("Accessibility service not ready.")
+                }
             } catch (e: Exception) {
                 tts.speak("Relay failed. Check the server.")
             }

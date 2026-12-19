@@ -2,27 +2,55 @@ package com.droiddive.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Intent
 import android.graphics.Path
+import android.os.Handler
+import android.os.Looper
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
-object DroidDiveAccessibilityService {
+/** The actual AccessibilityService instantiated by the Android system.
+ *  Provides UI tree snapshots and gesture injection for the phone agent. */
+class DroidDiveAccessibilityService : AccessibilityService() {
 
-    /** Last captured accessibility tree as compact text for the NIM planner. */
-    var lastTreeSnapshot: String? = null
-        private set
+    companion object {
+        /** Singleton reference for cross-process access from FloatingMicService. */
+        @Volatile var instance: DroidDiveAccessibilityService? = null
 
-    private var service: AccessibilityService? = null
-
-    fun bind(svc: AccessibilityService) {
-        service = svc
+        /** Last captured accessibility tree as compact text for the NIM planner. */
+        var lastTreeSnapshot: String? = null
+            private set
     }
 
-    /** Called by the service on each accessibility event. Captures the focused window tree. */
-    fun onAccessibilityEvent(event: android.view.accessibility.AccessibilityEvent) {
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
+    override fun onDestroy() {
+        instance = null
+        super.onDestroy()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val root = event.source ?: return
         val builder = StringBuilder()
         collectNode(root, builder, 0)
         lastTreeSnapshot = builder.toString()
+    }
+
+    override fun onInterrupt() {
+        // Called when the system wants to interrupt this service's feedback.
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        instance = null
+        return super.onUnbind(intent)
     }
 
     private fun collectNode(node: AccessibilityNodeInfo, out: StringBuilder, depth: Int) {
@@ -70,7 +98,7 @@ object DroidDiveAccessibilityService {
             path, 0, 100, android.os.SystemClock.uptimeMillis()
         )
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        service?.dispatchGesture(gesture, null, null)
+        dispatchGesture(gesture, null, null)
         node.recycle()
     }
 
@@ -81,19 +109,35 @@ object DroidDiveAccessibilityService {
     }
 
     private fun typeText(text: String) {
-        // TODO: inject text into currently focused node via AccessibilityService
-        // or keyboard dispatch fallback.
+        // Inject text into the currently focused editable node via AccessibilityService.
+        val root = rootInActiveWindow ?: return
+        findFocusedEditable(root)?.let { node ->
+            val args = android.os.Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+            }
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            node.recycle()
+        }
+    }
+
+    private fun findFocusedEditable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isFocused && node.isEditable) return node
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val found = findFocusedEditable(child)
+            if (found != null) return found
+            child.recycle()
+        }
+        return null
     }
 
     private fun openApp(labelOrPackage: String) {
-        service?.let { svc ->
-            val pm = svc.packageManager
-            val intent = pm.getLaunchIntentForPackage(labelOrPackage)
-                ?: pm.getLaunchIntentForPackage(labelOrPackage.lowercase())
-            if (intent != null) {
-                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                svc.startActivity(intent)
-            }
+        val pm = packageManager
+        val intent = pm.getLaunchIntentForPackage(labelOrPackage)
+            ?: pm.getLaunchIntentForPackage(labelOrPackage.lowercase())
+        if (intent != null) {
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
         }
     }
 
@@ -104,7 +148,7 @@ object DroidDiveAccessibilityService {
     }
 
     private fun findNodeByDescription(desc: String): AccessibilityNodeInfo? {
-        val root = service?.rootInActiveWindow ?: return null
+        val root = rootInActiveWindow ?: return null
         return findNode(root, desc)
     }
 
@@ -115,16 +159,9 @@ object DroidDiveAccessibilityService {
             val child = node.getChild(i) ?: continue
             val found = findNode(child, desc)
             if (found != null) return found
+            child.recycle()
         }
         return null
-    }
-
-    fun onServiceConnected(svc: AccessibilityService) {
-        bind(svc)
-    }
-
-    fun onServiceUnconnected() {
-        service = null
     }
 
     data class ActionResult(
