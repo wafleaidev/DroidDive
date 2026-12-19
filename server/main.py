@@ -26,7 +26,7 @@ if not NIM_API_KEY:
 NIM_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 # Fast, cheap text model for UI-tree planning. Swap for a VLM via NIM when
 # the accessibility tree is insufficient.
-PLANNER_MODEL = os.getenv("DIVEDIVE_PLANNER_MODEL", "meta/llama-3.1-8b-instruct")
+PLANNER_MODEL = os.getenv("DIVEDIVE_PLANNER_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
 
 
 class ActRequest(BaseModel):
@@ -81,17 +81,18 @@ async def act(req: ActRequest) -> ActResponse:
             {"role": "user", "content": user_prompt},
         ],
         "temperature": 0.1,
-        "max_tokens": 200,
+        "max_tokens": 600,
         "stream": False,
     }
 
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(timeout=60.0) as client:
         try:
             resp = await client.post(
                 NIM_CHAT_URL,
                 headers={
                     "Authorization": f"Bearer {NIM_API_KEY}",
                     "Accept": "application/json",
+                    "Content-Type": "application/json",
                 },
                 json=payload,
             )
@@ -104,7 +105,11 @@ async def act(req: ActRequest) -> ActResponse:
             raise HTTPException(status_code=502, detail="NIM API unreachable")
 
     data = resp.json()
-    content = data.get("choices", [{}])[0].get("message", {}).get("content", "{}")
+    message = data.get("choices", [{}])[0].get("message", {})
+    content = message.get("content") or ""
+    # Nemotron thinking models put output in reasoning_content.
+    if not content.strip():
+        content = message.get("reasoning_content", "") or ""
 
     # NIM may wrap JSON in markdown; strip it crudely.
     content = content.strip()
@@ -112,6 +117,15 @@ async def act(req: ActRequest) -> ActResponse:
         content = content.split("```", 2)[-1]
         if content.startswith("json"):
             content = content[4:].strip()
+
+    # Extract the LAST flat JSON object from the text (the reasoning model
+    # outputs its thinking first, then the answer; earlier JSON-like text is
+    # from the system prompt examples).
+    import re
+
+    flat = re.findall(r"\{[^{}]*\}", content)
+    if flat:
+        content = flat[-1]
 
     try:
         parsed = json.loads(content)
