@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DroidDive</string>
+    <string name="server_url">http://100.69.133.97:8000</string>
+</resources>

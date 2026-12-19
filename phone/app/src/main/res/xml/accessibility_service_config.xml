@@ -1,0 +1,13 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/app_name"
+    android:accessibilityEventTypes="typeAllMask"
+    android:accessibilityFeedbackType="feedbackSpoken"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagRequestEnhancedWebElements"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
+    android:canRequestAccessibilityButton="false"
+    android:canRequestEnhancedWebAccessibility="true"
+    android:canRequestFingerprintGestures="false"
+    android:canRequestTouchExplorationMode="false"
+    android:notificationTimeout="100"
+    android:settingsActivity="com.droiddive.MainActivity" />

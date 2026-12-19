@@ -1,0 +1,4 @@
+<resources>
+    <drawable name="mic_idle">#00000000</drawable>
+    <drawable name="mic_pressed">#33000000</drawable>
+</resources>
