@@ -55,13 +55,13 @@ class FloatingMicService : Service() {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     isListening = true
-                    micView.setBackgroundResource(R.drawable.mic_pressed)
+                    micView.setBackgroundColor(0x99000000)
                     stt.startListening()
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     isListening = false
-                    micView.setBackgroundResource(R.drawable.mic_idle)
+                    micView.setBackgroundColor(0x77000000)
                     val text = stt.stopListening()
                     if (text.isNotEmpty()) {
                         handleCommand(text)

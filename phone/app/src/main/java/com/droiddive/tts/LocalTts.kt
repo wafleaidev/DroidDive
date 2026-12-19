@@ -2,10 +2,8 @@ package com.droiddive.tts
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
 
-/** Local TTS: Piper/Kokoro ONNX preferred, Android TTS fallback. */
+/** Local TTS: Android TextToSpeech as the v1 implementation. */
 class LocalTts private constructor(context: Context) {
 
     private val androidTts: TextToSpeech? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
@@ -13,8 +11,6 @@ class LocalTts private constructor(context: Context) {
     } else {
         null
     }
-
-    private val ortEnv: OrtEnvironment? = OrtEnvironment.getEnvironment().takeIf { /* ONNX model bundled */ false }
 
     companion object {
         @Volatile private var instance: LocalTts? = null
@@ -28,14 +24,12 @@ class LocalTts private constructor(context: Context) {
 
     constructor(context: Context) : this(context.applicationContext)
 
-    /** Speak text immediately. Blocks briefly until queued. */
+    /** Speak text immediately, flushing any queued speech. */
     fun speak(text: String) {
         androidTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "DroidDive")
-        // If using ONNX: generate waveform -> AudioTrack.play()
     }
 
     fun shutdown() {
         androidTts?.shutdown()
-        ortEnv?.close()
     }
 }

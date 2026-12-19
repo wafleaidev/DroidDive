@@ -6,8 +6,8 @@ import com.droiddive.tts.LocalTts
 
 class DroidDiveApp : Application() {
 
-    val stt: WhisperStt by lazy { WhisperStt(this) }
-    val tts: LocalTts by lazy { LocalTts(this) }
+    val stt: WhisperStt by lazy { WhisperStt.create(this) }
+    val tts: LocalTts by lazy { LocalTts.create(this) }
 
     override fun onCreate() {
         super.onCreate()

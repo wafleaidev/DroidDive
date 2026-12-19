@@ -3,11 +3,7 @@ package com.droiddive.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
-import android.os.Handler
-import android.os.Looper
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityRecord
-import java.util.ArrayList
 
 object DroidDiveAccessibilityService {
 
@@ -37,12 +33,14 @@ object DroidDiveAccessibilityService {
         out.append(" label=").append(node.text ?: node.contentDescription ?: "")
         out.append(" clickable=").append(node.isClickable)
         out.append(" focused=").append(node.isFocused)
-        out.append(" bounds=").append(node.boundsInScreen?.toShortString() ?: "?")
+        val bounds = node.boundsInScreen
+        out.append(" bounds=").append(if (bounds != null) "(${bounds.left},${bounds.top},${bounds.right},${bounds.bottom})" else "?")
         out.append("\n")
 
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
             collectNode(child, out, depth + 1)
+            child.recycle()
         }
         node.recycle()
     }
@@ -83,12 +81,8 @@ object DroidDiveAccessibilityService {
     }
 
     private fun typeText(text: String) {
-        // Use the currently focused node; AccessibilityService can inject text via
-        // connection if the node supports it, otherwise fall back to keyboard dispatch.
-        val handler = Handler(Looper.getMainLooper())
-        handler.post {
-            // Simplified: type via accessibility connection in a real impl.
-        }
+        // TODO: inject text into currently focused node via AccessibilityService
+        // or keyboard dispatch fallback.
     }
 
     private fun openApp(labelOrPackage: String) {
@@ -97,7 +91,7 @@ object DroidDiveAccessibilityService {
             val intent = pm.getLaunchIntentForPackage(labelOrPackage)
                 ?: pm.getLaunchIntentForPackage(labelOrPackage.lowercase())
             if (intent != null) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 svc.startActivity(intent)
             }
         }

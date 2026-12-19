@@ -6,7 +6,7 @@
         android:id="@+id/mic_button"
         android:layout_width="72dp"
         android:layout_height="72dp"
-        android:background="@drawable/mic_idle"
+        android:background="@color/mic_idle"
         android:text="🎤"
         android:textSize="24sp" />
 </merge>
